@@ -46,27 +46,9 @@ jobs:
           git rm -rf --quiet .
           git checkout FETCH_HEAD -- .
           git rm -rf --ignore-unmatch .github/workflows
-          git checkout HEAD -- .github/workflows .github/PORTFOLIO_HEADER.md
+          # README.md here is this mirror's own summary; the team's README stays in the upstream repository
+          git checkout HEAD -- .github/workflows README.md
           printf '%s\n' "$upstream_sha" > .github/LAST_UPSTREAM_SHA
-
-          python3 - <<'PY'
-          import os, re
-
-          header_path = ".github/PORTFOLIO_HEADER.md"
-          readme_path = "README.md"
-          if os.path.exists(header_path) and os.path.exists(readme_path):
-              header = open(header_path, encoding="utf-8").read().strip()
-              readme = open(readme_path, encoding="utf-8").read()
-              readme = re.sub(
-                  r"<!-- PORTFOLIO-HEADER:START -->.*?<!-- PORTFOLIO-HEADER:END -->\s*",
-                  "",
-                  readme,
-                  flags=re.S,
-              )
-              merged = f"<!-- PORTFOLIO-HEADER:START -->\n{header}\n<!-- PORTFOLIO-HEADER:END -->\n\n{readme.lstrip()}"
-              with open(readme_path, "w", encoding="utf-8") as f:
-                  f.write(merged)
-          PY
 
           git add -A
           if git diff --cached --quiet; then

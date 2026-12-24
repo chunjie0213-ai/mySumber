@@ -1,114 +1,62 @@
-<!-- PORTFOLIO-HEADER:START -->
-> **Team Project Mirror & Contribution Overview**
-> This repository is an automatically synced mirror of the team repository [`TanZhengYang0912/mySumber`](https://github.com/TanZhengYang0912/mySumber), preserving the commit history from all 4 contributors (`TanZhengYang0912`, `chihao0127`, `Joskethegreat`, `chunjie0213-ai`) with a previously committed API key scrubbed from legacy history.
->
-> **My Role (Tan Chun Jie):** Contributor (Dataset Management, Admin Equipment Dashboard & Cloud Anomaly Analysis)
-> - **Dataset & Variance Analysis (`module1`, `module4`):** Implemented equipment dataset management workflows and utility consumption variance comparison.
-> - **Admin Equipment Dashboard:** Consolidated admin equipment inventory and oversight views.
-> - **Server-Side AI Analysis:** Moved anomaly analysis execution to a Supabase Edge Function so AI provider credentials remain server-side rather than bundled in the Flutter client.
-<!-- PORTFOLIO-HEADER:END -->
-
 # mySumber
 
-Flutter mobile app for Malaysian water and electricity anomaly monitoring.
-It supports three roles: **Admin**, **Worker**, and **Customer**, and uses
-government reference data together with Supabase operational data.
+A Flutter app for spotting unusual water and electricity use in Malaysia. It compares usage with government reference data, raises alerts, and lets staff investigate them. Team coursework by four students at TAR UMT.
 
-## Main functions
+This is my mirror of the [team repository](https://github.com/TanZhengYang0912/mySumber). The code is synced from there daily; this page is my own summary. See the team repository for everyone's work.
 
-| Area | What it does | Data source |
-|---|---|---|
-| Admin inventory | Equipment catalogue, deployment, health, CSV import preview and confirmation | Supabase + local CSV references |
-| Admin oversight | Abnormal production, alerts, reports, worker accounts and AI anomaly review | Supabase + local CSV references |
-| Worker | Water and electricity alert queues, investigation and field reports | Supabase + local CSV references |
-| Customer | Household usage comparison, notifications and problem reporting | Supabase + local CSV references |
+## Who uses it
 
-## Authentication and access
+| Role | What they can do |
+|---|---|
+| **Customer** | Compare household usage, get notifications, report a problem |
+| **Worker** | Work through water and electricity alerts and file field reports |
+| **Admin** | Manage equipment and worker accounts, review alerts, import equipment from CSV, request an AI analysis |
 
-All users sign in through Supabase Auth. The app resolves an authenticated
-user's active role from the `profiles` table:
+## My part
 
-- **Admin:** inventory, oversight, AI review and worker accounts.
-- **Worker:** water and electricity alert workflows.
-- **Customer:** personal usage and reporting.
+- Equipment dataset management and the comparison of usage against the baseline
+- The combined admin equipment dashboard
+- Moving the AI analysis from the app to a Supabase Edge Function, so the AI key stays on the server
 
-Do not add passwords, a Supabase `service_role` key, or an AI-provider key to
-the Flutter app.
+## How it is built
 
-## AI anomaly review
-
-When an active Admin chooses **Generate AI Analysis**, the Flutter app sends
-only the selected alert ID to the `generate-anomaly-analysis` Supabase Edge
-Function. The function verifies the caller's profile, fetches the alert,
-calls Groq server-side, validates the response, and saves the result to the
-same alert. The client never contains a Groq credential.
-
-Before deploying this feature, the project owner must rotate any previously
-used Groq key and configure its replacement as a Supabase secret:
-
-```bash
-npx supabase login
-npx supabase link --project-ref tnmznkdvrrpigevxdfet
-npx supabase db push
-npx supabase secrets set GROQ_API_KEY="your-rotated-key"
-npx supabase functions deploy generate-anomaly-analysis
-```
-
-The function requires `GROQ_API_KEY`; Supabase supplies the other required
-environment variables at runtime. Do not put this key in `lib/` or commit it.
-
-## Equipment CSV import
-
-Use [docs/equipment-import-template.csv](docs/equipment-import-template.csv)
-as the starting format. The importer always shows a preview with valid, new,
-updated and skipped rows before it writes anything. `asset_tag` is the stable
-equipment identity; facility, model, manufacturer and firmware values must
-already exist in the Admin catalogue.
-
-For IP data, use `Static` with a valid IPv4/IPv6 address, or use `DHCP` / `Not
-Assigned` and leave `ip_address` empty.
-
-## Project structure
+- **App:** Flutter and Dart, with a local database that keeps recent data readable offline
+- **Backend:** Supabase for sign-in, PostgreSQL and access rules (row-level security)
+- **AI analysis:** runs in an Edge Function, which accepts only active admins and the database's own trigger. It calls Groq and saves the text next to the alert, without changing the alert's status or severity.
+- **CSV import:** shows which rows are new, changed or skipped before anything is saved. Start from the [template](docs/equipment-import-template.csv).
 
 ```text
-lib/
-  main.dart                         App entry point and role navigation
-  modules/
-    auth/                           Sign in and registration
-    admin/                          Admin dashboard, oversight and AI review
-    dataset/                        Inventory, catalogue and CSV import
-    leakage/                        Worker alert and report workflows
-    usage/                          Customer usage and reporting
-  theme/                            Shared design tokens
-supabase/
-  migrations/                       Database schema and RLS policies
-  functions/generate-anomaly-analysis/  Server-only AI analysis function
-assets/                             Read-only government CSV references
-test/                               Widget, logic and security regression tests
+lib/modules/          auth, admin, dataset, leakage, usage, electricity
+lib/core/             local database and offline support
+supabase/migrations/  database schema and access rules
+supabase/functions/   server functions
+assets/               government reference data (CSV)
+test/                 automated tests
 ```
 
-## Local setup
+## Run it
+
+Needs a recent stable [Flutter](https://docs.flutter.dev/get-started/install) release.
 
 ```bash
-git clone <repo-url>
-cd Mobile-Assignmnet
+git clone https://github.com/chunjie0213-ai/mySumber.git
+cd mySumber
 flutter pub get
 flutter test
 flutter analyze
-flutter run
 ```
 
-The public Supabase configuration in `lib/main.dart` is sufficient for normal
-app use. Database migrations and the AI Edge Function must be deployed by a
-project owner before testing the cloud-backed inventory or AI features.
+The tests do not need a backend.
 
-## Pre-publish checklist
+`flutter run` starts the app, but `lib/main.dart` points to the **team's shared Supabase project**. To try things out, create your own Supabase project, apply `supabase/migrations/`, and put your own project URL and publishable key in `lib/main.dart`.
 
-- [ ] `flutter test` passes
-- [ ] `flutter analyze` has no findings
-- [ ] Debug and release APK builds complete
-- [ ] Supabase migrations are applied to the production project
-- [ ] `generate-anomaly-analysis` is deployed
-- [ ] A newly rotated `GROQ_API_KEY` is stored only in Supabase secrets
-- [ ] Android application ID and release signing are configured
-- [ ] No private credentials are committed
+The AI analysis needs a Groq key stored as a Supabase secret, never in the app:
+
+```bash
+npx supabase secrets set GROQ_API_KEY=<your-key>
+npx supabase functions deploy generate-anomaly-analysis
+```
+
+## Limits
+
+A student project, not an official utility service. Alerts and AI explanations can be wrong and must not be used for safety or billing decisions.
